@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>나의 커피 가이드</title>
+  <meta name="theme-color" content="#eef2f1">
+  <script src="theme.js"></script>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="커피 가이드">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="confirm">
+    <p id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button type="button" class="button quiet" id="confirm-no">취소</button>
+      <button type="button" class="button" id="confirm-yes"></button>
+    </div>
+  </dialog>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
