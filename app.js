@@ -1,10 +1,10 @@
 (function () {
   'use strict';
-  const { MODES, TYPES, calculate, parseNumber, parseDose, parseTime, formatTime, newId, cleanRecipe, normalizeUrl, cleanLink, readBackup, makeBackup, mergeById, mergeRecipes } = window.Core;
+  const { MODES, TYPES, calculate, cupAmount, parseNumber, parseDose, parseTime, formatTime, newId, cleanRecipe, normalizeUrl, cleanLink, readBackup, makeBackup, mergeById, keepCoffee, mergeRecipes } = window.Core;
   const RECIPES = { key: 'my-coffee-guide.recipes', clean: cleanRecipe };
   const LINKS = { key: 'my-coffee-guide.links', clean: cleanLink };
   const app = document.getElementById('app');
-  const doseMemory = {};
+  const DEFAULT_DOSE = '16'; // 계산기 원두량을 비워 두면 쓰는 값
 
   // ── 화면 조각 만들기 (글자는 항상 텍스트로만 넣는다) ──
   function h(tag, props, ...children) {
@@ -127,6 +127,54 @@
     return view;
   }
 
+  // ── 잔 나누기: 누르면 펼쳐진다 ──
+  const SERVER_KEY = 'my-coffee-guide.server';
+  function serverWeight() {
+    try { return parseNumber(localStorage.getItem(SERVER_KEY)) || 249; } catch { return 249; }
+  }
+
+  // remember가 있으면(내 레시피) 잰 커피 양을 기억해 다음에 회색 숫자로 보여 준다.
+  function cupPanel(remember) {
+    let recipe = null;
+    let last = null;
+    const input = (id, value) => h('input', { id, class: 'number', type: 'text', inputmode: 'decimal', maxlength: '6', autocomplete: 'off', value, oninput: show });
+    const row = (id, label, el) => h('div', { class: 'inline-field' }, h('label', { for: id }, label), h('span', null, el, ' g'));
+    const server = input('server', String(serverWeight()));
+    const measured = input('measured', '');
+    const cup = h('strong', { class: 'number' });
+    const view = h('details', { class: 'cups' },
+      h('summary', null, '잔 나누기'),
+      h('p', { class: 'muted' }, '저울 0 맞추고 서버 다시 재기'),
+      row('server', '서버 무게', server),
+      row('measured', '서버 + 커피', measured),
+      h('div', { class: 'cup', 'aria-live': 'polite' }, h('span', null, '한 잔 양'), cup));
+    server.addEventListener('change', () => {
+      const value = parseNumber(server.value);
+      if (!value) { server.value = String(serverWeight()); show(); return; }
+      try { localStorage.setItem(SERVER_KEY, String(value)); } catch { /* 이번에만 적용된다 */ }
+    });
+
+    function show() {
+      if (!recipe) return;
+      const typed = measured.value.trim() !== '';
+      const weights = { server: parseNumber(server.value), measured: typed ? parseNumber(measured.value) : null };
+      const valid = !typed || (weights.server !== null && weights.measured !== null);
+      measured.placeholder = last && weights.server ? trim(last + weights.server) : '';
+      if (!typed && last) Object.assign(weights, { server: 0, measured: last });
+      const amount = valid ? cupAmount({ ...recipe, ...weights }) : null;
+      if (remember && (!typed || amount !== null)) remember(typed ? Number(trim(weights.measured - weights.server)) : last);
+      cup.textContent = amount === null ? '–' : `${typed ? '' : '약 '}${amount}g`;
+    }
+    view.update = (next) => {
+      recipe = next && next.dose && next.water ? next : null;
+      last = (recipe && recipe.coffee) || null;
+      view.hidden = !recipe;
+      show();
+      return view;
+    };
+    return view;
+  }
+
   // ── 홈 ──
   function home() {
     const count = load().length;
@@ -206,7 +254,7 @@
 
     const dose = h('input', {
       id: 'dose', class: 'number', type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: '5',
-      value: doseMemory[type] ?? mode.defaultDose, oninput: update,
+      placeholder: DEFAULT_DOSE, oninput: update,
       onfocus: () => dose.select(),
     });
     const total = h('div', { class: 'big number' });
@@ -214,30 +262,39 @@
     const name = h('input', { type: 'text', maxlength: '80', autocomplete: 'off', oninput: () => { nameEdited = name.value.trim() !== ''; } });
     const temp = h('input', { type: 'text', inputmode: 'decimal', maxlength: '5', autocomplete: 'off' });
     const grind = h('input', { type: 'text', maxlength: '100', autocomplete: 'off' });
+    const dilution = h('input', { id: 'dilution', class: 'number', type: 'text', inputmode: 'decimal', maxlength: '5', autocomplete: 'off' });
+    const panel = cupPanel();
     const note = h('textarea', { maxlength: '2000' });
     const error = h('p', { class: 'error', role: 'alert' });
     const button = h('button', { type: 'submit', class: 'button' }, '내 레시피로 저장');
     const autoName = () => `${mode.label} ${result.dose}g`;
 
     function update() {
-      doseMemory[type] = dose.value;
-      const parsed = parseDose(dose.value);
+      const parsed = parseDose(dose.value.trim() || DEFAULT_DOSE);
       button.disabled = Boolean(parsed.error);
       if (parsed.error) {
         result = null;
         total.replaceChildren('–');
         output.replaceChildren(h('p', { class: 'message', role: 'alert' }, parsed.error));
+        panel.update(null);
         return;
       }
       result = { dose: parsed.value, ...calculate(type, parsed.value) };
       total.replaceChildren(String(result.total), h('small', null, 'g'));
       output.replaceChildren(...pourList(result.pours, true));
+      panel.update({ dose: result.dose, water: result.total });
       if (!nameEdited) name.value = autoName();
     }
 
     function submit(event) {
       event.preventDefault();
       if (!result) return;
+      const dilutionValue = dilution.value.trim() ? parseNumber(dilution.value) : null;
+      if (dilution.value.trim() && dilutionValue === null) {
+        error.textContent = '가수는 숫자로 넣어 주세요.';
+        dilution.focus();
+        return;
+      }
       const tempValue = temp.value.trim() ? parseNumber(temp.value) : null;
       if (temp.value.trim() && tempValue === null) {
         error.textContent = '물 온도는 숫자로 넣어 주세요.';
@@ -247,7 +304,7 @@
       error.textContent = '';
       const recipe = cleanRecipe({
         id: newId(), name: name.value.trim() || autoName(), type, dose: result.dose, water: result.total,
-        temp: tempValue, grind: grind.value, note: note.value, hasBloom: true, pours: result.pours,
+        dilution: dilutionValue, temp: tempValue, grind: grind.value, note: note.value, hasBloom: true, pours: result.pours,
       });
       if (!put(recipe)) return;
       [temp, grind, note].forEach((el) => { el.value = ''; });
@@ -266,6 +323,8 @@
           h('div', null, h('label', { for: 'dose' }, '원두량'), h('div', { class: 'big number' }, dose, h('small', null, 'g'))),
           h('div', { class: 'total' }, h('span', { class: 'caption' }, '총 물양'), total)),
         output,
+        h('div', { class: 'inline-field dilution' }, h('label', { for: 'dilution' }, '가수'), h('span', null, dilution, ' g')),
+        panel,
         h('div', { class: 'fields' },
           h('h2', null, '저장할 때 같이 적기 (선택)'),
           field('name', '이름', name),
@@ -356,9 +415,14 @@
         fact('원두량', r.dose !== null && r.dose + 'g'),
         fact('물의 양', r.water !== null && r.water + 'g'),
         fact('비율', r.dose > 0 && r.water > 0 && '1:' + trim(r.water / r.dose)),
+        fact('가수', r.dilution !== null && r.dilution + 'g'),
         fact('물 온도', r.temp !== null && r.temp + '도'),
         fact('분쇄도', r.grind)),
       r.pours.length ? pourList(r.pours, r.hasBloom) : null,
+      cupPanel((coffee) => {
+        const now = load().find((x) => x.id === id);
+        if (now && now.coffee !== coffee) put({ ...now, coffee });
+      }).update(r),
       h('div', { class: 'notes' },
         h('section', null,
           h('div', { class: 'notes-head' }, h('h2', null, '메모')),
@@ -439,6 +503,7 @@
     const name = h('input', { type: 'text', maxlength: '80', autocomplete: 'off', value: old ? old.name : '' });
     const dose = numberInput(old && old.dose);
     const water = numberInput(old && old.water);
+    const dilution = numberInput(old && old.dilution);
     const temp = numberInput(old && old.temp);
     const grind = h('input', { type: 'text', maxlength: '100', autocomplete: 'off', value: old ? old.grind : '' });
     const note = h('textarea', { maxlength: '2000', value: old ? old.note : '' });
@@ -472,7 +537,7 @@
       error.textContent = '';
       if (!name.value.trim()) return fail('이름을 적어 주세요.', name);
       const values = {};
-      for (const [key, input, label] of [['dose', dose, '원두량은'], ['water', water, '물의 양은'], ['temp', temp, '물 온도는']]) {
+      for (const [key, input, label] of [['dose', dose, '원두량은'], ['water', water, '물의 양은'], ['dilution', dilution, '가수는'], ['temp', temp, '물 온도는']]) {
         values[key] = input.value.trim() ? parseNumber(input.value) : null;
         if (input.value.trim() && values[key] === null) return fail(`${label} 숫자로 넣어 주세요.`, input);
       }
@@ -484,7 +549,7 @@
         if (amount.value.trim() && (p.amount = parseNumber(amount.value)) === null) return fail('붓는 양은 숫자로 넣어 주세요.', amount);
         pours.push(p);
       }
-      const recipe = cleanRecipe({ id: old ? old.id : newId(), name: name.value, type, ...values, grind: grind.value, note: note.value, hasBloom, pours, logs: old ? old.logs : [] });
+      const recipe = cleanRecipe({ id: old ? old.id : newId(), name: name.value, type, ...values, grind: grind.value, note: note.value, hasBloom, pours, coffee: keepCoffee(old, values), logs: old ? old.logs : [] });
       if (!put(recipe)) return;
       location.replace('#/recipe/' + recipe.id);
       toast(old ? '수정한 내용을 저장했어요.' : '내 레시피에 저장했어요.');
@@ -506,7 +571,8 @@
         field('name', '이름 (필수)', name),
         h('div', { class: 'segments', role: 'group', 'aria-label': '종류' }, kinds),
         h('div', { class: 'pair' }, field('dose', '원두량 (g)', dose), field('water', '물의 양 (g)', water)),
-        h('div', { class: 'pair' }, field('temp', '물 온도 (도)', temp), field('grind', '분쇄도', grind)),
+        h('div', { class: 'pair' }, field('dilution', '가수 (g)', dilution), field('temp', '물 온도 (도)', temp)),
+        field('grind', '분쇄도', grind),
         h('div', { class: 'field' },
           h('span', { class: 'label' }, '푸어 순서'),
           h('div', { class: 'pour-labels', 'aria-hidden': 'true' }, h('span', null, '시간'), h('span', null, '붓는 양 (g)')),

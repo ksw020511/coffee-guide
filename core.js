@@ -3,8 +3,8 @@
   'use strict';
 
   const MODES = {
-    hot: { label: 'HOT', ratio: 15, bloom: 3, times: [0, 30, 60, 90], defaultDose: '15' },
-    ice: { label: 'ICE', ratio: 10, bloom: 2, times: [0, 40, 70, 100], defaultDose: '17' },
+    hot: { label: 'HOT', ratio: 15, bloom: 3, times: [0, 30, 60, 90] },
+    ice: { label: 'ICE', ratio: 10, bloom: 2, times: [0, 40, 70, 100] },
   };
 
   // 레시피 종류. Universal은 HOT 기준으로 적고 ICE로도 내리는 레시피이며, 계산기에는 없다.
@@ -19,6 +19,13 @@
     const each = Math.floor((total - bloom) / 3);
     const amounts = [bloom, each, each, total - bloom - each * 2];
     return { total, pours: amounts.map((amount, i) => ({ time: mode.times[i], amount })) };
+  }
+
+  // 두 잔으로 나눌 때 한 잔의 커피 양.
+  // 서버째 잰 무게가 있으면 서버를 빼고, 없으면 원두가 무게의 약 2배만큼 물을 머금는다고 보고 어림한다.
+  function cupAmount({ dose, water, server, measured }) {
+    const coffee = measured === null || measured === undefined ? water - dose * 2 : measured - server;
+    return coffee > 0 ? Math.round(coffee / 2) : null;
   }
 
   function parseNumber(text) {
@@ -83,11 +90,13 @@
       type: Object.hasOwn(TYPES, raw.type) ? raw.type : 'hot',
       dose: num(raw.dose),
       water: num(raw.water),
+      dilution: num(raw.dilution),
       temp: num(raw.temp),
       grind: str(raw.grind, 100),
       note: str(raw.note, 2000),
       hasBloom: raw.hasBloom === true,
       pours,
+      coffee: num(raw.coffee) || null, // 지난번에 잰 커피 양 (서버 무게를 뺀 값)
       logs: (Array.isArray(raw.logs) ? raw.logs : []).map(cleanLog).filter(Boolean),
     };
   }
@@ -134,13 +143,18 @@
     return [...map.values()];
   }
 
-  // 레시피 내용은 백업을 따르되, 지금까지 쌓은 드립 기록은 잃지 않는다.
-  function mergeRecipes(current, incoming) {
-    const now = new Map(current.map((r) => [r.id, r]));
-    return mergeById(current, incoming.map((r) => (now.has(r.id) ? { ...r, logs: mergeById(r.logs, now.get(r.id).logs) } : r)));
+  // 지난번에 잰 커피 양은 원두량과 물의 양이 그대로일 때만 이어서 쓴다.
+  function keepCoffee(old, next) {
+    return old && old.dose === next.dose && old.water === next.water ? old.coffee : null;
   }
 
-  const api = { MODES, TYPES, calculate, parseNumber, parseDose, parseTime, formatTime, newId, cleanRecipe, normalizeUrl, cleanLink, readBackup, makeBackup, mergeById, mergeRecipes };
+  // 레시피 내용은 백업을 따르되, 지금까지 쌓은 드립 기록과 잰 값은 잃지 않는다.
+  function mergeRecipes(current, incoming) {
+    const now = new Map(current.map((r) => [r.id, r]));
+    return mergeById(current, incoming.map((r) => (now.has(r.id) ? { ...r, coffee: keepCoffee(now.get(r.id), r) || r.coffee, logs: mergeById(r.logs, now.get(r.id).logs) } : r)));
+  }
+
+  const api = { MODES, TYPES, calculate, cupAmount, parseNumber, parseDose, parseTime, formatTime, newId, cleanRecipe, normalizeUrl, cleanLink, readBackup, makeBackup, mergeById, keepCoffee, mergeRecipes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Core = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

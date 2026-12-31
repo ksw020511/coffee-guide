@@ -93,3 +93,27 @@ test('백업을 다시 불러와도 쌓은 드립 기록은 남는다', () => {
   assert.deepEqual(C.cleanRecipe({ name: '예전 레시피' }).logs, []);
   assert.deepEqual(C.cleanRecipe({ name: '가', logs: [null, { text: '' }, { text: '때 없음' }] }).logs, []);
 });
+
+test('두 잔으로 나누기', () => {
+  const r = { dose: 30, water: 270, server: 249 };
+  assert.equal(C.cupAmount({ ...r, measured: null }), 105);
+  assert.equal(C.cupAmount({ ...r, measured: 459 }), 105);
+  assert.equal(C.cupAmount({ ...r, measured: 451 }), 101);
+  assert.equal(C.cupAmount({ ...r, server: 300, measured: 451 }), 76);
+  assert.equal(C.cupAmount({ ...r, measured: 249 }), null);
+  assert.equal(C.cupAmount({ ...r, water: 60 }), null);
+  assert.equal(C.cleanRecipe({ name: '예전 레시피' }).dilution, null);
+});
+
+test('지난번에 잰 커피 양', () => {
+  const r = (coffee, dose = 30) => C.cleanRecipe({ id: 'a', name: '가', dose, water: 270, coffee });
+  assert.equal(C.cleanRecipe({ name: '예전 레시피' }).coffee, null);
+  assert.equal(r(0).coffee, null);
+  assert.equal(C.readBackup(C.makeBackup([r(206)], [])).recipes[0].coffee, 206);
+  assert.equal(C.keepCoffee(r(206), { dose: 30, water: 270 }), 206);
+  assert.equal(C.keepCoffee(r(206), { dose: 20, water: 270 }), null);
+  assert.equal(C.keepCoffee(null, { dose: 30, water: 270 }), null);
+  assert.equal(C.mergeRecipes([r(206)], [r(200)])[0].coffee, 206);
+  assert.equal(C.mergeRecipes([r(null)], [r(200)])[0].coffee, 200);
+  assert.equal(C.mergeRecipes([r(206)], [r(130, 20)])[0].coffee, 130);
+});
