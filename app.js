@@ -145,15 +145,16 @@
       const value = h('strong', { class: 'number' });
       return { value, el: h('div', null, h('span', null, label), value) };
     };
-    const cup = line('한 잔 양');
+    const cup = line('커피 분배');
     const added = line('가수');
-    const done = line('완성');
+    const done = line('한 잔 양');
+    const diluted = h('div', { class: 'diluted' }, added.el, done.el);
     const view = h('details', { class: 'cups' },
       h('summary', null, '잔 나누기'),
       h('p', { class: 'muted' }, '저울 0 맞추고 서버 다시 재기'),
       row('server', '서버 무게', server),
       row('measured', '서버 + 커피', measured),
-      h('div', { class: 'cup', 'aria-live': 'polite' }, cup.el, added.el, done.el));
+      h('div', { class: 'cup', 'aria-live': 'polite' }, cup.el, diluted));
     server.addEventListener('change', () => {
       const value = parseNumber(server.value);
       if (!value) { server.value = String(serverWeight()); show(); return; }
@@ -173,9 +174,7 @@
       cup.value.textContent = amount === null ? '–' : `${about}${amount}g`;
       // 가수도 두 잔에 반씩 넣는다.
       const water = amount !== null && recipe.dilution ? Math.round(recipe.dilution / 2) : 0;
-      added.el.hidden = done.el.hidden = !water;
-      cup.el.className = water ? '' : 'result';
-      done.el.className = 'result';
+      diluted.hidden = !water;
       added.value.textContent = `+${water}g`;
       done.value.textContent = `${about}${amount + water}g`;
     }
@@ -423,6 +422,20 @@
         toast('레시피를 지웠어요.');
       }
     }
+    // 이 화면에서 넣은 숫자는 바로 저장한다. 다른 내용이 바뀌지 않게 최신 레시피에 그 값만 넣는다.
+    function keep(key, value) {
+      const now = load().find((x) => x.id === id);
+      if (now && now[key] !== value) put({ ...now, [key]: value });
+    }
+    const panel = cupPanel((coffee) => keep('coffee', coffee));
+    const dilution = h('input', {
+      id: 'dilution', class: 'number', type: 'text', inputmode: 'decimal', maxlength: '5', autocomplete: 'off', value: r.dilution,
+      oninput: () => {
+        const value = parseNumber(dilution.value);
+        if (value !== null || !dilution.value.trim()) keep('dilution', value);
+        panel.update({ ...r, dilution: value });
+      },
+    });
     return h('div', { 'data-mode': r.type },
       bar('#/recipes', '내 레시피', h('a', { href: '#/edit/' + r.id }, '수정')),
       h('p', { class: 'kind' }, TYPES[r.type]),
@@ -431,14 +444,11 @@
         fact('원두량', r.dose !== null && r.dose + 'g'),
         fact('물의 양', r.water !== null && r.water + 'g'),
         fact('비율', r.dose > 0 && r.water > 0 && '1:' + trim(r.water / r.dose)),
-        fact('가수', r.dilution !== null && r.dilution + 'g'),
         fact('물 온도', r.temp !== null && r.temp + '도'),
         fact('분쇄도', r.grind)),
       r.pours.length ? pourList(r.pours, r.hasBloom) : null,
-      cupPanel((coffee) => {
-        const now = load().find((x) => x.id === id);
-        if (now && now.coffee !== coffee) put({ ...now, coffee });
-      }).update(r),
+      h('div', { class: 'inline-field dilution' }, h('label', { for: 'dilution' }, '가수'), h('span', null, dilution, ' g')),
+      panel.update(r),
       h('div', { class: 'notes' },
         h('section', null,
           h('div', { class: 'notes-head' }, h('h2', null, '메모')),

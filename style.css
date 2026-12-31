@@ -155,9 +155,11 @@ a { color: inherit; text-decoration: none; }
 .cups > :not(summary) { margin: 0 18px; }
 .cups .inline-field input { background: var(--bg); }
 .cup { padding: 10px 0 16px; border-top: 1px solid var(--line); font-weight: 600; }
-.cup div:not([hidden]) { display: flex; justify-content: space-between; align-items: baseline; }
-.cup strong { font-size: 20px; }
-.cup .result strong { font-size: 28px; color: var(--accent); }
+.cup div:not(.diluted) { display: flex; justify-content: space-between; align-items: baseline; }
+.cup strong { font-size: 20px; color: var(--accent); }
+.cup .diluted { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cup .diluted div:first-child strong { color: inherit; }
+.cup .diluted div:last-child { margin-top: 10px; }
 
 /* 입력 */
 .fields { display: grid; gap: 16px; margin-top: 36px; }
