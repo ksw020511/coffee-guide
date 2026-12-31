@@ -130,7 +130,6 @@ a { color: inherit; text-decoration: none; }
 /* 푸어 순서: 줄이 저울 눈금만큼 차오른다 */
 .pours { list-style: none; margin: 16px 0 0; padding: 0; }
 .pours li { display: grid; grid-template-columns: 3.4em 2.4em 1fr auto; align-items: baseline; padding: 14px 0 0; }
-.pours .time { color: var(--muted); }
 .pours .step { font-weight: 600; }
 .pours .amount { font-size: 22px; font-weight: 700; }
 .pours .scale { font-size: 22px; font-weight: 700; color: var(--accent); }

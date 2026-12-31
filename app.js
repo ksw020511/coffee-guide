@@ -89,7 +89,7 @@
       h('div', { class: 'pours-head' }, h('span', null, '시간'), h('span', null, '붓는 양'), known && h('span', null, '저울 눈금')),
       h('ol', { class: 'pours' }, pours.map((p, i) => {
         sum += p.amount || 0;
-        const step = hasBloom ? (i === 0 ? '뜸' : `${i}차`) : `${i + 1}번`;
+        const step = hasBloom ? (i === 0 ? '뜸' : `${i}차`) : '';
         const fill = h('div', { class: 'fill' });
         fill.style.width = (total ? (sum / total) * 100 : 0) + '%';
         return h('li', null,
