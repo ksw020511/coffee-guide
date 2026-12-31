@@ -141,13 +141,19 @@
     const row = (id, label, el) => h('div', { class: 'inline-field' }, h('label', { for: id }, label), h('span', null, el, ' g'));
     const server = input('server', String(serverWeight()));
     const measured = input('measured', '');
-    const cup = h('strong', { class: 'number' });
+    const line = (label) => {
+      const value = h('strong', { class: 'number' });
+      return { value, el: h('div', null, h('span', null, label), value) };
+    };
+    const cup = line('한 잔 양');
+    const added = line('가수');
+    const done = line('완성');
     const view = h('details', { class: 'cups' },
       h('summary', null, '잔 나누기'),
       h('p', { class: 'muted' }, '저울 0 맞추고 서버 다시 재기'),
       row('server', '서버 무게', server),
       row('measured', '서버 + 커피', measured),
-      h('div', { class: 'cup', 'aria-live': 'polite' }, h('span', null, '한 잔 양'), cup));
+      h('div', { class: 'cup', 'aria-live': 'polite' }, cup.el, added.el, done.el));
     server.addEventListener('change', () => {
       const value = parseNumber(server.value);
       if (!value) { server.value = String(serverWeight()); show(); return; }
@@ -163,7 +169,15 @@
       if (!typed && last) Object.assign(weights, { server: 0, measured: last });
       const amount = valid ? cupAmount({ ...recipe, ...weights }) : null;
       if (remember && (!typed || amount !== null)) remember(typed ? Number(trim(weights.measured - weights.server)) : last);
-      cup.textContent = amount === null ? '–' : `${typed ? '' : '약 '}${amount}g`;
+      const about = typed ? '' : '약 ';
+      cup.value.textContent = amount === null ? '–' : `${about}${amount}g`;
+      // 가수도 두 잔에 반씩 넣는다.
+      const water = amount !== null && recipe.dilution ? Math.round(recipe.dilution / 2) : 0;
+      added.el.hidden = done.el.hidden = !water;
+      cup.el.className = water ? '' : 'result';
+      done.el.className = 'result';
+      added.value.textContent = `+${water}g`;
+      done.value.textContent = `${about}${amount + water}g`;
     }
     view.update = (next) => {
       recipe = next && next.dose && next.water ? next : null;
@@ -264,7 +278,7 @@
     const name = h('input', { type: 'text', maxlength: '80', autocomplete: 'off', oninput: () => { nameEdited = name.value.trim() !== ''; } });
     const temp = h('input', { type: 'text', inputmode: 'decimal', maxlength: '5', autocomplete: 'off' });
     const grind = h('input', { type: 'text', maxlength: '100', autocomplete: 'off' });
-    const dilution = h('input', { id: 'dilution', class: 'number', type: 'text', inputmode: 'decimal', maxlength: '5', autocomplete: 'off' });
+    const dilution = h('input', { id: 'dilution', class: 'number', type: 'text', inputmode: 'decimal', maxlength: '5', autocomplete: 'off', oninput: update });
     const panel = cupPanel();
     const note = h('textarea', { maxlength: '2000' });
     const error = h('p', { class: 'error', role: 'alert' });
@@ -284,7 +298,7 @@
       result = { dose: parsed.value, ...calculate(type, parsed.value) };
       total.replaceChildren(String(result.total), h('small', null, 'g'));
       output.replaceChildren(...pourList(result.pours, true));
-      panel.update({ dose: result.dose, water: result.total });
+      panel.update({ dose: result.dose, water: result.total, dilution: parseNumber(dilution.value) });
       if (!nameEdited) name.value = autoName();
     }
 

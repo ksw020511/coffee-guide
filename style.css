@@ -154,8 +154,10 @@ a { color: inherit; text-decoration: none; }
 .cups[open] summary::after { margin-top: 5px; transform: rotate(225deg); }
 .cups > :not(summary) { margin: 0 18px; }
 .cups .inline-field input { background: var(--bg); }
-.cup { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0 16px; border-top: 1px solid var(--line); font-weight: 600; }
-.cup strong { font-size: 28px; color: var(--accent); }
+.cup { padding: 10px 0 16px; border-top: 1px solid var(--line); font-weight: 600; }
+.cup div:not([hidden]) { display: flex; justify-content: space-between; align-items: baseline; }
+.cup strong { font-size: 20px; }
+.cup .result strong { font-size: 28px; color: var(--accent); }
 
 /* 입력 */
 .fields { display: grid; gap: 16px; margin-top: 36px; }
