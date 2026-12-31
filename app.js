@@ -189,11 +189,13 @@
   }
 
   // ── 사이트 바로가기 ──
+  // 항상 맨 위에 보이는 바로가기. 수정 화면에는 나오지 않는다.
+  const FIXED_LINKS = [{ name: '분쇄도 가이드', url: 'https://community.unspecialty.com/compass/grinder' }];
   function linkSection() {
     const links = load(LINKS);
     return h('section', { class: 'links' },
       h('div', { class: 'bar' }, h('h2', null, '바로가기'), links.length > 0 && h('a', { href: '#/links' }, '수정')),
-      links.map((l) => h('a', { class: 'link', href: l.url, target: '_blank', rel: 'noopener noreferrer' },
+      [...FIXED_LINKS, ...links].map((l) => h('a', { class: 'link', href: l.url, target: '_blank', rel: 'noopener noreferrer' },
         h('span', null, l.name), h('span', { class: 'muted', 'aria-hidden': 'true' }, '↗'))),
       h('a', { class: 'button quiet', href: '#/link' }, '+ 바로가기 추가'));
   }
